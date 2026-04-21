@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Udemy Build RPG - Universal Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        @font-face {
+            font-family: 'MisakiFont';
+            src: local('MisakiGothic'), local('美咲ゴシック'), local('MisakiMincho'), local('美咲明朝');
+        }
+
+        body {
+            background-color: #5C94FC;
+            background-image: linear-gradient(transparent 90%, #613914 90%), linear-gradient(transparent 85%, #71AA34 85%);
+            margin: 0; min-height: 100vh; display: flex; justify-content: center; align-items: center;
+            font-family: 'MisakiFont', 'Press Start 2P', cursive; color: #fff; overflow-x: hidden;
+        }
+
+        /* 雲 */
+        .cloud {
+            position: absolute; width: 80px; height: 25px; background: #fff;
+            top: 15%; box-shadow: 15px 8px 0 #fff, -15px 8px 0 #fff;
+            animation: moveCloud 30s linear infinite; z-index: 1;
+        }
+        @keyframes moveCloud { from { left: -150px; } to { left: 110%; } }
+
+        /* スタート画面 */
+        #start-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.75); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(4px);
+        }
+        #start-btn {
+            background: #fff; color: #000; padding: 20px 40px;
+            font-family: 'MisakiFont'; font-size: 28px; cursor: pointer; border: 6px solid #555;
+            transition: transform 0.2s;
+        }
+        #start-btn:hover { transform: translateY(-8px); background: #ffff00; }
+
+        /* 全体レイアウト */
+        #game-wrapper {
+            display: flex; flex-direction: row; align-items: center; justify-content: center;
+            width: 100%; max-width: 1200px; padding: 20px; box-sizing: border-box; gap: 20px;
+        }
+
+        /* 履歴エリア */
+        #history-sidebar {
+            width: 250px; background: rgba(0,0,0,0.7); border: 4px solid #fff; padding: 15px;
+            font-size: 14px; height: 500px; display: flex; flex-direction: column;
+        }
+        #log-content { flex-grow: 1; overflow-y: auto; margin-bottom: 10px; }
+
+        /* メインエリア */
+        #main-container { flex: 1; display: flex; flex-direction: column; align-items: center; }
+        h2 { font-size: 32px; text-shadow: 4px 4px 0px #000; text-align: center; margin-bottom: 20px; }
+
+        /* 入力フォーム */
+        .task-row { display: flex; gap: 10px; margin-bottom: 10px; width: 100%; justify-content: center; }
+        .task-input {
+            background: rgba(0,0,0,0.6); color: #fff; border: 4px solid #fff;
+            padding: 10px; font-family: 'MisakiFont'; font-size: 18px; width: 60%;
+        }
+        .point-select {
+            background: rgba(0,0,0,0.6); color: #fff; border: 4px solid #fff; 
+            font-family: 'Press Start 2P'; font-size: 12px;
+        }
+
+        /* 建物エリア */
+        #building-area { width: 250px; text-align: center; }
+        #building-visual { font-size: 120px; filter: drop-shadow(8px 8px 0px #000); line-height: 1.2; }
+        #town-level-text { font-size: 18px; margin-top: 10px; font-weight: bold; }
+
+        /* ボタンとステータス */
+        #action-button {
+            background: #e74c3c; color: #fff; padding: 20px 40px; font-family: 'Press Start 2P';
+            font-size: 1.1em; cursor: pointer; border: none; box-shadow: 0 8px 0 #c0392b; margin: 20px 0;
+        }
+        #status-area { 
+            border: 4px solid #fff; padding: 20px; width: 100%; max-width: 450px;
+            background: rgba(0,0,0,0.8); font-size: 18px; line-height: 2.2;
+        }
+
+        /* 共通ウィンドウ */
+        .game-window {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 90%; max-width: 400px; background: #000; border: 4px solid #fff; padding: 20px; z-index: 100;
+        }
+
+        /* 【重要】スマホ用レスポンシブ設定 (縦並びにする) */
+        @media (max-width: 900px) {
+            body { overflow-y: auto; align-items: flex-start; }
+            #game-wrapper { flex-direction: column; align-items: center; padding-top: 40px; }
+            #history-sidebar { width: 90%; height: 300px; order: 3; }
+            #main-container { order: 1; width: 100%; }
+            #building-area { order: 2; margin-top: 20px; }
+            h2 { font-size: 24px; }
+            .task-input { width: 70%; }
+            #building-visual { font-size: 100px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="start-overlay">
+        <div style="font-family:'MisakiFont'; font-size:30px; margin-bottom:30px; text-align:center;">UDEMY BUILD RPG</div>
+        <button id="start-btn" onclick="startGame()">ぼうけんを はじめる</button>
+    </div>
+
+    <div id="game-wrapper">
+        <div id="history-sidebar">
+            <div style="border-bottom: 2px solid #fff; margin-bottom: 10px; padding-bottom: 5px;">ぼうけんのきろく</div>
+            <div id="log-content"></div>
+            <button id="reset-trigger" onclick="openResetWindow()" style="background:#555; color:#fff; border:2px solid #fff; font-family:'MisakiFont'; padding:5px; cursor:pointer;">データリセット</button>
+        </div>
+
+        <div id="main-container">
+            <h2 id="title-text">SELECT MISSIONS</h2>
+            <div id="input-area">
+                <div class="task-row"><input type="text" class="task-input" placeholder="タスク 1"><select class="point-select"><option value="1">1pt</option><option value="2">2pt</option><option value="3">3pt</option></select></div>
+                <div class="task-row"><input type="text" class="task-input" placeholder="タスク 2"><select class="point-select"><option value="1">1pt</option><option value="2">2pt</option><option value="3">3pt</option></select></div>
+                <div class="task-row"><input type="text" class="task-input" placeholder="タスク 3"><select class="point-select"><option value="1">1pt</option><option value="2">2pt</option><option value="3">3pt</option></select></div>
+            </div>
+            <div id="active-list" style="display:none; background:rgba(0,0,0,0.8); border:4px solid #fff; padding:20px; width:90%; margin-bottom:20px; font-family:'MisakiFont'; font-size:24px;"></div>
+            <button id="action-button">START MISSION</button>
+            <div id="status-area">
+                <div>NAME: YOU</div>
+                <div>TOTAL POINT: <span id="total-pt">0</span> PT</div>
+            </div>
+        </div>
+
+        <div id="building-area">
+            <div id="building-visual">🏘️</div>
+            <div id="town-level-text">TOWN LEVEL 1</div>
+        </div>
+    </div>
+
+    <div id="msg-window" class="game-window">
+        <div id="msg-content" style="font-family:'MisakiFont'; font-size:22px; line-height:1.6; color:#fff; margin-bottom:15px;"></div>
+        <div style="text-align:right;"><button onclick="closeMsg()" style="background:#fff; color:#000; font-family:'MisakiFont'; cursor:pointer; padding:10px 20px; font-size:18px; border:none;">次へ</button></div>
+    </div>
+
+    <div id="reset-window" class="game-window">
+        <div style="font-family:'MisakiFont'; font-size:22px; color:#fff; margin-bottom:20px;">データを すべて けし去りますか？</div>
+        <div style="text-align: right;">
+            <button onclick="closeResetWindow()" style="background:#fff; color:#000; font-family:'MisakiFont'; cursor:pointer; padding:10px 20px; font-size:18px; border:none;">いいえ</button>
+            <button onclick="executeReset()" style="background:#e74c3c; color:#fff; font-family:'MisakiFont'; cursor:pointer; padding:10px 20px; font-size:18px; border:none; margin-left:10px;">はい</button>
+        </div>
+    </div>
+
+    <audio id="bgm" loop><source src="maou_bgm_8bit29.mp3" type="audio/mpeg"></audio>
+
+    <script>
+        let totalPt = parseInt(localStorage.getItem('totalPt')) || 0;
+        let buildingLevel = parseInt(localStorage.getItem('buildingLevel')) || 1;
+        let savedLogs = localStorage.getItem('logHtml') || "";
+        let state = localStorage.getItem('gameState') || "READY"; 
+        let currentMissions = JSON.parse(localStorage.getItem('currentMissions')) || [];
+        const buildingIcons = ["🏘️", "🏠", "🏡", "🪵", "🧱", "🏢", "🏛️", "🏰", "🏯", "🌟"];
+
+        const btn = document.getElementById('action-button');
+        const bgm = document.getElementById('bgm');
+        bgm.volume = 0.05;
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function startGame() {
+            document.getElementById('start-overlay').style.display = 'none';
+            bgm.play().catch(e => console.log("BGM Play Error:", e));
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        window.onload = () => {
+            document.getElementById('log-content').innerHTML = savedLogs;
+            document.getElementById('total-pt').innerText = totalPt;
+            updateBuilding(false);
+            if (state === "WORKING") restoreWorkingState();
+        };
+
+        function playSfx(f, t, d) {
+            const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+            o.type = t; o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+            o.start(); g.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + d); o.stop(audioCtx.currentTime + d);
+        }
+
+        function restoreWorkingState() {
+            document.getElementById('input-area').style.display = "none";
+            const al = document.getElementById('active-list');
+            al.style.display = "block";
+            al.innerHTML = currentMissions.map(m => `<div style="margin-bottom:10px;"><input type="checkbox" style="transform:scale(2); margin-right:15px;"> ${m.txt} (${m.pt}pt)</div>`).join("");
+            document.getElementById('title-text').innerText = "UNDER CONSTRUCTION...";
+            btn.innerText = "COMPLETE CHECKED";
+            btn.style.background = "#f1c40f"; 
+        }
+
+        btn.addEventListener('click', () => {
+            if (state === "READY") {
+                const inputs = document.querySelectorAll('.task-row');
+                currentMissions = [];
+                inputs.forEach(row => {
+                    const txt = row.querySelector('.task-input').value;
+                    const pt = row.querySelector('.point-select').value;
+                    if(txt) currentMissions.push({txt, pt});
+                });
+                if (currentMissions.length === 0) return;
+                state = "WORKING";
+                localStorage.setItem('gameState', state);
+                localStorage.setItem('currentMissions', JSON.stringify(currentMissions));
+                restoreWorkingState();
+                playSfx(440, 'square', 0.2);
+            } else if (state === "WORKING") {
+                const checks = document.querySelectorAll('#active-list input');
+                let earned = 0;
+                let today = new Date().toLocaleDateString();
+                let tasks = [];
+                checks.forEach((c, i) => { if(c.checked) { earned += parseInt(currentMissions[i].pt); tasks.push(`${currentMissions[i].txt} (+${currentMissions[i].pt}pt)`); } });
+                if(earned > 0) addLog(today, tasks);
+                totalPt += earned;
+                localStorage.setItem('totalPt', totalPt);
+                state = "AUTO";
+                document.getElementById('title-text').innerText = "MISSION DONE!";
+                btn.innerText = "GET POINTS!";
+                btn.style.background = "#2ecc71";
+                setTimeout(() => { showMsg(`ミッション かんりょう！<br>＋${earned} PT かくとく！`); resetApp(); }, 1000);
+            }
+        });
+
+        function addLog(date, tasks) {
+            let log = document.getElementById('log-content');
+            let group = document.getElementById(`log-group-${date}`);
+            if(!group) {
+                group = document.createElement('div'); group.className = 'log-date-group'; group.id = `log-group-${date}`;
+                group.innerHTML = `<div class="log-date-header" onclick="toggleLog('${date}')"><span>${date}</span><span>▼</span></div><div class="log-items" id="items-${date}"></div>`;
+                log.insertBefore(group, log.firstChild);
+            }
+            tasks.forEach(t => { const d = document.createElement('div'); d.innerText = "・" + t; document.getElementById(`items-${date}`).appendChild(d); });
+            localStorage.setItem('logHtml', log.innerHTML);
+        }
+        function toggleLog(d) { const el = document.getElementById(`items-${d}`); el.style.display = (el.style.display === 'block') ? 'none' : 'block'; }
+        function resetApp() {
+            state = "READY"; localStorage.setItem('gameState', state); localStorage.removeItem('currentMissions');
+            document.getElementById('title-text').innerText = "SELECT MISSIONS";
+            document.getElementById('input-area').style.display = "block";
+            document.getElementById('active-list').style.display = "none";
+            document.querySelectorAll('.task-input').forEach(i => i.value = "");
+            btn.innerText = "START MISSION"; btn.style.background = "#e74c3c";
+            updateBuilding(true); document.getElementById('total-pt').innerText = totalPt;
+        }
+        function showMsg(t) { document.getElementById('msg-window').style.display = "block"; document.getElementById('msg-content').innerHTML = t; }
+        function closeMsg() { document.getElementById('msg-window').style.display = "none"; }
+        function updateBuilding(s) {
+            let n = Math.min(Math.floor(totalPt / 10) + 1, 10);
+            if(n > buildingLevel && s) playSfx(880, 'square', 0.5);
+            buildingLevel = n; townLevelText.innerText = `TOWN LEVEL ${n}`;
+            buildingVisual.innerText = buildingIcons[n - 1];
+        }
+        function openResetWindow() { document.getElementById('reset-window').style.display = "block"; }
+        function closeResetWindow() { document.getElementById('reset-window').style.display = "none"; }
+        function executeReset() { localStorage.clear(); location.reload(); }
+    </script>
+</body>
+</html>
